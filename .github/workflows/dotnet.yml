@@ -1,18 +1,107 @@
-name: CI
+name: CI/CD
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - develop
   pull_request:
-    branches: [ main ]
-    types: [ opened, synchronize, reopened ]
+    branches:
+      - main
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - review_requested
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build, tests, SonarCloud y cobertura
+    name: 1. Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GestionClinicaNutricionalService
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore GestionClinicaNutricionalService.sln
+
+      - name: Compilar solución
+        run: dotnet build GestionClinicaNutricionalService.sln --no-restore --configuration Release
+
+  unit-tests:
+    name: 2. Unit Tests & Coverage
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GestionClinicaNutricionalService
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Instalar ReportGenerator
+        run: dotnet tool install --global dotnet-reportgenerator-globaltool
+
+      - name: Ejecutar Tests Unitarios con Cobertura
+        run: >
+          dotnet test Tests/Tests.csproj
+          --configuration Release
+          --collect:"XPlat Code Coverage"
+          --settings coverlet.runsettings
+          --results-directory ./TestResults
+          --logger "trx;LogFileName=unit-tests.trx"
+
+      - name: Generar reporte visual de cobertura
+        if: always()
+        run: >
+          reportgenerator
+          "-reports:TestResults/*/coverage.cobertura.xml"
+          "-targetdir:coveragereport"
+          "-reporttypes:Html;MarkdownSummary;Badges"
+
+      - name: Resumen de cobertura en GitHub
+        if: always()
+        run: cat coveragereport/Summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir reporte XML de cobertura (para SonarCloud)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-xml
+          path: GestionClinicaNutricionalService/TestResults/**/coverage.cobertura.xml
+          retention-days: 1
+
+      - name: Subir artefactos de tests y HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: |
+            GestionClinicaNutricionalService/TestResults/**/*.trx
+            GestionClinicaNutricionalService/coveragereport
+          retention-days: 15
+
+  integration-tests:
+    name: 3. Integration Tests
+    needs: build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,6 +117,52 @@ jobs:
           - 1433:1433
 
     steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Wait for SQL Server
+        run: |
+          for i in $(seq 1 60); do
+            if (exec 3<>/dev/tcp/127.0.0.1/1433) 2>/dev/null; then
+              echo "SQL Server is listening (attempt $i)"
+              break
+            fi
+            echo "Waiting for SQL Server (attempt $i)..."
+            sleep 2
+          done
+          sleep 15
+
+      - name: Ejecutar Tests de Integración
+        env:
+          TEST_DATABASE_CONNECTION: "Server=localhost,1433;Database=ClinicaNutricional;User Id=sa;Password=YourStrong@Passw0rd;MultipleActiveResultSets=True;TrustServerCertificate=True"
+        run: >
+          dotnet test IntegrationTests/IntegrationTests.csproj
+          --configuration Release
+          --results-directory ./TestResults
+          --logger "trx;LogFileName=integration-tests.trx"
+
+      - name: Subir resultados de integración
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: GestionClinicaNutricionalService/TestResults/**/*.trx
+          retention-days: 15
+
+  sonarcloud:
+    name: 4. SonarCloud Analysis
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GestionClinicaNutricionalService
+
+    steps:
       - name: Checkout (historial completo para SonarCloud)
         uses: actions/checkout@v4
         with:
@@ -38,11 +173,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Setup Java 17 (requerido por SonarScanner)
+      - name: Setup Java 21 (requerido por SonarScanner)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Cache de paquetes SonarCloud
         uses: actions/cache@v4
@@ -52,10 +187,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-sonar
 
-      - name: Instalar SonarScanner y ReportGenerator
-        run: |
-          dotnet tool install --global dotnet-sonarscanner
-          dotnet tool install --global dotnet-reportgenerator-globaltool
+      - name: Instalar SonarScanner
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Descargar reporte de cobertura de unit-tests
+        uses: actions/download-artifact@v4
+        with:
+          name: cobertura-xml
+          path: GestionClinicaNutricionalService/TestResults
 
       - name: Restore dependencies
         run: dotnet restore GestionClinicaNutricionalService.sln
@@ -70,80 +209,21 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="${SONAR_TOKEN}" \
             /d:sonar.sourceEncoding="UTF-8" \
-            /d:sonar.cs.cobertura.reportsPaths="TestResults/*/coverage.cobertura.xml" \
-            /d:sonar.exclusions="**/Migrations/**"
+            /d:sonar.cs.cobertura.reportsPaths="TestResults/**/coverage.cobertura.xml" \
+            /d:sonar.exclusions="**/Migrations/**" \
+            /d:sonar.scanner.skipJreProvisioning=true
 
-      - name: Compilación del código fuente
+      - name: Compilar para análisis de Roslyn
         run: dotnet build GestionClinicaNutricionalService.sln --no-restore --configuration Release
 
-      - name: Tests unitarios con cobertura
-        run: >
-          dotnet test Tests/Tests.csproj
-          --no-build
-          --configuration Release
-          --collect:"XPlat Code Coverage"
-          --settings coverlet.runsettings
-          --results-directory ./TestResults
-          --logger "trx;LogFileName=unit-tests.trx"
-
-      - name: Wait for SQL Server
-        run: |
-          for i in $(seq 1 60); do
-            if (exec 3<>/dev/tcp/127.0.0.1/1433) 2>/dev/null; then
-              echo "SQL Server is listening (attempt $i)"
-              break
-            fi
-            echo "Waiting for SQL Server (attempt $i)..."
-            sleep 2
-          done
-          sleep 15
-
-      - name: Tests de integración
-        env:
-          TEST_DATABASE_CONNECTION: "Server=localhost,1433;Database=ClinicaNutricional;User Id=sa;Password=YourStrong@Passw0rd;MultipleActiveResultSets=True;TrustServerCertificate=True"
-        run: >
-          dotnet test IntegrationTests/IntegrationTests.csproj
-          --no-build
-          --configuration Release
-          --results-directory ./TestResults
-          --logger "trx;LogFileName=integration-tests.trx"
-
       - name: Finalizar análisis SonarCloud
-        if: always()
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: dotnet-sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
 
-      - name: Reporte de cobertura (HTML + resumen)
-        if: always()
-        run: >
-          reportgenerator
-          "-reports:TestResults/*/coverage.cobertura.xml"
-          "-targetdir:coveragereport"
-          "-reporttypes:Html;MarkdownSummary;Badges"
-
-      - name: Resumen de cobertura en el job
-        if: always()
-        run: cat coveragereport/Summary.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload de resultados de tests
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: GestionClinicaNutricionalService/TestResults/**/*.trx
-          retention-days: 15
-
-      - name: Upload del reporte de cobertura
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: GestionClinicaNutricionalService/coveragereport
-          retention-days: 15
-
   deploy:
-    needs: build
+    name: 5. Deploy a Render
+    needs: [unit-tests, integration-tests, sonarcloud]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
