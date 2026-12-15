@@ -14,6 +14,7 @@ Mandatory instructions for any code assistant (opencode, Claude Code, Copilot, e
 
 ```
 actividad1-modulocicd/                     ← root (Node tooling + husky)
+├── .github/workflows/dotnet.yml           ← CI (build + tests + SonarCloud + coverage + deploy)
 └── GestionClinicaNutricionalService/      ← the entire .NET solution lives here
     ├── GestionClinicaNutricional.Domain/
     ├── GestionClinicaNutricional.Application/
@@ -24,8 +25,7 @@ actividad1-modulocicd/                     ← root (Node tooling + husky)
     ├── IntegrationTests/                  ← integration tests (xUnit + WebApplicationFactory)
     ├── Directory.Packages.props           ← centralized NuGet versions (CPM)
     ├── coverlet.runsettings
-    ├── docker-compose.yml
-    └── .github/workflows/tests.yml
+    └── docker-compose.yml
 ```
 
 - The root `package.json` exists only for **husky** (git hooks). Do not add solution dependencies or scripts there.
@@ -68,7 +68,7 @@ After any C# code change, run build + unit tests. Do not consider a task done if
 - **Incomplete features go behind feature flags** — trunk must stay safe, no half-broken work.
 - Never commit secrets, connection strings or `.env`. Secrets go in `appsettings.Development.json` (environment-level `.gitignore`) or environment variables.
 - Short, imperative commit messages, in the domain language (Spanish) or plain English, without mixing unrelated changes.
-- CI: `.github/workflows/tests.yml` runs build + tests + coverage on every push/PR to `main`. If you touch the solution, the pipeline must stay green; if trunk is red, fixing it has priority.
+- CI: `.github/workflows/dotnet.yml` runs build + tests + coverage on every push/PR to `main`. If you touch the solution, the pipeline must stay green; if trunk is red, fixing it has priority.
 
 ## Scope
 

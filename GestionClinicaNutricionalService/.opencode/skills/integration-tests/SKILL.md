@@ -37,4 +37,4 @@ reportgenerator "-reports:Tests/TestResults/*/coverage.cobertura.xml;Integration
 
 - Para **crear** tests de integración nuevos (no correrlos), usá el skill `create-integration-tests`, que documenta los patrones de `IntegrationTests/`.
 - `IntegrationTests/TestResults/` está en `.gitignore` — son artefactos regenerables, no los agregues a git salvo pedido explícito.
-- El pipeline de CI (`.github/workflows/tests.yml`) corre solo los tests unitarios; los tests de integración todavía **no** están en el pipeline (dependen de SQL Server local). Si cambiás el comando local, mantené el workflow en sync.
+- El pipeline de CI (`.github/workflows/dotnet.yml`) corre unitarios **e** integración: los de integración usan un SQL Server 2022 levantado como servicio del job (`TEST_DATABASE_CONNECTION` apunta a `localhost,1433` con base única por corrida). Si cambiás el comando local, mantené el workflow en sync.

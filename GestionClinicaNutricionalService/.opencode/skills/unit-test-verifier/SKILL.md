@@ -46,4 +46,4 @@ Los tests de integración son otro proyecto (`IntegrationTests/`, xUnit + `WebAp
 
 - `Tests/TestResults/` está en `.gitignore` — son artefactos regenerables, no los agregues a git salvo pedido explícito.
 - Para **crear** tests unitarios nuevos (no correrlos), usá el skill `create-unit-tests`, que documenta los patrones de `Tests/`.
-- El pipeline de CI (`.github/workflows/tests.yml`) corre el flujo de los tests unitarios en cada push/PR a `main`. Si cambiás el comando local de verificación, mantené el workflow en sync.
+- El pipeline de CI (`.github/workflows/dotnet.yml`) corre el flujo de los tests unitarios en cada push/PR a `main`. Si cambiás el comando local de verificación, mantené el workflow en sync.

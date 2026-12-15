@@ -82,5 +82,5 @@ Solo si el usuario lo pide explícitamente ("actualiza el screenshot/README con 
 ## 6. Recordatorios
 
 - `Tests/TestResults/`, `IntegrationTests/TestResults/` y `coveragereport/` están en `.gitignore` — no los agregues a git salvo pedido explícito.
-- El pipeline de CI (`.github/workflows/tests.yml`) corre solo los tests unitarios (sin cobertura combinada). Si cambiás el flujo local, mantené el workflow en sync y no asumas que CI genera este reporte.
+- El pipeline de CI (`.github/workflows/dotnet.yml`) corre solo los tests unitarios (sin cobertura combinada). Si cambiás el flujo local, mantené el workflow en sync y no asumas que CI genera este reporte.
 - Para flujos parciales: cobertura solo-unit → skill `test-coverage`; crear/verificar unit → `create-unit-tests` / `unit-test-verifier`; crear/verificar integración → `create-integration-tests` / `integration-tests`.
