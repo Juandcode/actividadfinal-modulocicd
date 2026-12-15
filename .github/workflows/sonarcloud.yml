@@ -1,0 +1,80 @@
+name: SonarCloud
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-analyze:
+    name: Build, tests y análisis SonarCloud
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GestionClinicaNutricionalService
+
+    steps:
+      - name: Checkout (historial completo para el análisis)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Java 17 (requerido por el scanner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache de paquetes SonarCloud
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: |
+            ${{ runner.os }}-sonar
+
+      - name: Instalar SonarScanner y dotnet-coverage
+        run: |
+          dotnet tool install --global dotnet-sonarscanner
+          dotnet tool install --global dotnet-coverage
+
+      - name: Restore dependencies
+        run: dotnet restore GestionClinicaNutricionalService.sln
+
+      - name: Iniciar análisis SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet-sonarscanner begin \
+            /k:"${{ vars.SONAR_PROJECT_KEY }}" \
+            /o:"${{ vars.SONAR_ORGANIZATION }}" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.token="${SONAR_TOKEN}" \
+            /d:sonar.sourceEncoding="UTF-8" \
+            /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml" \
+            /d:sonar.exclusions="**/Migrations/**,**/bin/**,**/obj/**,**/publish/**" \
+            /d:sonar.coverage.exclusions="**/Migrations/**,**/GestionClinicaNutricionalService.WebApi/Ignore.cs"
+
+      - name: Compilación del código fuente
+        run: dotnet build GestionClinicaNutricionalService.sln --no-restore --configuration Release
+
+      - name: Tests unitarios con cobertura
+        run: >
+          dotnet-coverage collect "dotnet test Tests/Tests.csproj --no-build --configuration Release"
+          --output-format xml
+          --output coverage.xml
+
+      - name: Finalizar análisis SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet-sonarscanner end /d:sonar.token="${SONAR_TOKEN}"

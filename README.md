@@ -11,7 +11,7 @@ Microservicio para la gestión clínica nutricional de pacientes: consultas inic
 - **MediatR** (CQRS) · **Joseco DDD / Outbox** (DDD + Transactional Outbox)
 - **RabbitMQ** (publicación de eventos de integración)
 - **NUnit + FakeItEasy** (tests unitarios) · **xUnit + WebApplicationFactory** (tests de integración)
-- **GitHub Actions** (build + tests + cobertura) · **husky** (`dotnet format` en `pre-commit`)
+- **GitHub Actions** (build + tests + cobertura) · **SonarCloud** (análisis estático + cobertura) · **husky** (`dotnet format` en `pre-commit`)
 - **Docker** (`docker-compose.yml` para levantar la API)
 
 ## Estructura del repo
@@ -91,8 +91,24 @@ reportgenerator -reports:"Tests/TestResults/*/coverage.cobertura.xml" -targetdir
 
 ## CI/CD
 
-- **`.github/workflows/tests.yml`**: en cada push/PR a `main`, corre los tests unitarios en `Release` con cobertura, genera el reporte con ReportGenerator, publica el resumen en el job y sube los artifacts (`test-results`, `coverage-report`).
+- **`.github/workflows/dotnet.yml`**: en cada push/PR a `main` compila, corre los tests (con SQL Server como servicio) y, si el build está en verde sobre `main`, dispara el deploy en Render.
+- **`.github/workflows/sonarcloud.yml`**: en cada push/PR a `main` ejecuta el flujo de calidad:
+  1. **Compilación del código fuente** (`dotnet build` en `Release`).
+  2. **Análisis de código estático con SonarCloud** (SonarScanner for .NET: `begin` → build/tests → `end`).
+  3. **Code coverage** de los tests unitarios recolectado con `dotnet-coverage` y publicado en SonarCloud (`sonar.cs.vscoveragexml.reportsPaths`), excluyendo `Migrations/` y el schema processor de NSwag.
+- **`.github/workflows/tests.yml`** (dentro de `GestionClinicaNutricionalService/`): corre los tests unitarios en `Release` con cobertura, genera el reporte con ReportGenerator, publica el resumen en el job y sube los artifacts (`test-results`, `coverage-report`).
 - **husky `pre-commit`**: ejecuta `dotnet format` sobre la solución (excluyendo Migrations). Si el formato falla, el commit se detiene.
+
+### Configurar SonarCloud (una sola vez)
+
+El workflow toma los identificadores de SonarCloud de la configuración del repositorio, así que no hay valores hardcodeados:
+
+1. Crear la organización y el proyecto en [sonarcloud.io](https://sonarcloud.io) importando el repo de GitHub (método *GitHub Actions*).
+2. En GitHub → **Settings → Secrets and variables → Actions**:
+   - **Secret** `SONAR_TOKEN`: token generado en SonarCloud (*My Account → Security*).
+   - **Variable** `SONAR_PROJECT_KEY`: project key del proyecto (p. ej. `usuario_nombre-del-repo`).
+   - **Variable** `SONAR_ORGANIZATION`: organization key de SonarCloud.
+3. El resultado del análisis y el porcentaje de cobertura quedan visibles en el dashboard del proyecto en SonarCloud.
 
 ## Convenciones
 
