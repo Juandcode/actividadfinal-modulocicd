@@ -27,7 +27,8 @@ actividad1-modulocicd/
 │   ├── Tests/                                       # Tests unitarios (NUnit + FakeItEasy)
 │   ├── IntegrationTests/                            # Tests de integración (xUnit)
 │   ├── Directory.Packages.props                     # Versiones NuGet centralizadas (CPM)
-│   └── .github/workflows/tests.yml                  # CI
+│   └── coverlet.runsettings                         # Exclusiones de cobertura
+├── .github/workflows/dotnet.yml              # CI: build + tests + SonarCloud + cobertura + deploy
 ├── .husky/pre-commit                        # dotnet format antes de cada commit
 └── package.json                             # Solo tooling Node (husky)
 ```
@@ -91,12 +92,15 @@ reportgenerator -reports:"Tests/TestResults/*/coverage.cobertura.xml" -targetdir
 
 ## CI/CD
 
-- **`.github/workflows/dotnet.yml`**: en cada push/PR a `main` compila, corre los tests (con SQL Server como servicio) y, si el build está en verde sobre `main`, dispara el deploy en Render.
-- **`.github/workflows/sonarcloud.yml`**: en cada push/PR a `main` ejecuta el flujo de calidad:
-  1. **Compilación del código fuente** (`dotnet build` en `Release`).
-  2. **Análisis de código estático con SonarCloud** (SonarScanner for .NET: `begin` → build/tests → `end`).
-  3. **Code coverage** de los tests unitarios recolectado con `dotnet-coverage` y publicado en SonarCloud (`sonar.cs.vscoveragexml.reportsPaths`), excluyendo `Migrations/` y el schema processor de NSwag.
-- **`.github/workflows/tests.yml`** (dentro de `GestionClinicaNutricionalService/`): corre los tests unitarios en `Release` con cobertura, genera el reporte con ReportGenerator, publica el resumen en el job y sube los artifacts (`test-results`, `coverage-report`).
+Todo el pipeline vive en un único workflow, **`.github/workflows/dotnet.yml`**, que se ejecuta en cada push a `main` y en cada PR a `main` (abierto, actualizado o reabierto):
+
+1. **Compilación del código fuente**: `dotnet restore` + `dotnet build` en `Release`.
+2. **Análisis de código con SonarCloud**: SonarScanner for .NET (`begin` → build/tests → `end`), con Java 17 y `fetch-depth: 0` para el análisis de PRs.
+3. **Code coverage en SonarCloud**: los tests unitarios corren con `coverlet.collector` + `coverlet.runsettings` (cobertura en formato Cobertura, excluyendo `Migrations/` y el schema processor de NSwag) y el reporte se publica en SonarCloud vía `sonar.cs.cobertura.reportsPaths`.
+4. **Tests de integración** contra un SQL Server 2022 levantado como `services` del job.
+5. **Reporte de cobertura** con ReportGenerator: resumen publicado en el job y artifacts `test-results` (`.trx`) y `coverage-report` (HTML), con 15 días de retención.
+6. **Deploy en Render** solo en push a `main`, y solo si el job de build quedó en verde.
+
 - **husky `pre-commit`**: ejecuta `dotnet format` sobre la solución (excluyendo Migrations). Si el formato falla, el commit se detiene.
 
 ### Configurar SonarCloud (una sola vez)

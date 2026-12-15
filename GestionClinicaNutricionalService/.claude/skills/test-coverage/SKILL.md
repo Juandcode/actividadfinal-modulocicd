@@ -71,4 +71,4 @@ Solo si el usuario lo pide explícitamente (por ejemplo "actualiza el screenshot
 
 - `Tests/TestResults/` y `coveragereport/` están en `.gitignore` — son artefactos regenerables, no los agregues a git salvo pedido explícito.
 - Si se agregan handlers o controllers nuevos sin test, avisá cuáles quedaron sin cubrir en vez de asumir que están cubiertos.
-- El pipeline de CI (`.github/workflows/tests.yml`) corre el flujo de los tests unitarios en cada push/PR a `main`. Si cambiás el comando local, mantené el workflow en sync.
+- El pipeline de CI (`.github/workflows/dotnet.yml`) corre el flujo de los tests unitarios en cada push/PR a `main`. Si cambiás el comando local, mantené el workflow en sync.

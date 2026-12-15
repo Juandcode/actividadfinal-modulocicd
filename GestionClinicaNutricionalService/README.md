@@ -68,9 +68,10 @@ Luego abrir `coveragereport/index.html` en el navegador.
 ### Automatización
 
 - **Claude Code:** este flujo completo (correr los tests unitarios, verificar los tests de integración, generar el reporte de cobertura y resumir el resultado) está empaquetado en el skill [`test-coverage`](.claude/skills/test-coverage), invocable con `/test-coverage` dentro de una sesión de Claude Code.
-- **CI (GitHub Actions):** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) corre este mismo flujo en cada push y pull request a `main`:
-  - Restaura dependencias y corre los tests en `Release` con `--collect:"XPlat Code Coverage"` y `coverlet.runsettings`.
-  - Genera el reporte de cobertura (HTML, Markdown, badges) con ReportGenerator y publica el resumen en `GITHUB_STEP_SUMMARY` (visible directamente en la pestaña *Actions* del run).
+- **CI (GitHub Actions):** [`.github/workflows/dotnet.yml`](../.github/workflows/dotnet.yml) corre este mismo flujo en cada push y pull request a `main`, junto con el análisis de SonarCloud:
+  - Restaura dependencias, compila en `Release` y corre los tests unitarios con `--collect:"XPlat Code Coverage"` y `coverlet.runsettings`.
+  - Publica el reporte de cobertura en SonarCloud (proyecto configurado con `SONAR_PROJECT_KEY` / `SONAR_ORGANIZATION` y el `SONAR_TOKEN`).
+  - Corre los tests de integración contra el SQL Server del job y genera el reporte de cobertura (HTML, Markdown, badges) con ReportGenerator, publicando el resumen en `GITHUB_STEP_SUMMARY` (visible directamente en la pestaña *Actions* del run).
   - Sube dos artifacts descargables: `test-results` (.trx) y `coverage-report` (HTML), con 15 días de retención.
   - Los steps de reporte corren con `if: always()`, así que el reporte se genera incluso si algún test falla.
 
@@ -102,7 +103,7 @@ dotnet test IntegrationTests/IntegrationTests.csproj
 
 - `IntegrationTests.Setup.WebApplicationFactory` tiene el mismo nombre que `Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`: conviene renombrarlo (ej. `IntegrationTestFactory`).
 - La factory apunta a la misma BD que desarrollo (`ClinicaNutricional`) y no limpia nada: el campo `_dbName` ya existe pero no se usa, y `DisposeAsync` es un no-op. Debería usar una base única por corrida y dropearla (o limpiar tablas) al terminar.
-- El CI (`.github/workflows/tests.yml`) solo corre `Tests/`; `IntegrationTests` no está en el pipeline.
+- El pipeline (`.github/workflows/dotnet.yml`) corre `Tests/` e `IntegrationTests/`; estos últimos contra un SQL Server 2022 efímero del job, no contra la base de desarrollo.
 
 ### Estado actual de la cobertura
 

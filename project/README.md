@@ -17,7 +17,7 @@ Canonical rules for `actividad1-modulocicd`. Any human or AI assistant working i
 1. **Trunk-Based Development.** `main` is the single, always-releasable trunk. Work is integrated in small batches through short-lived branches (≤ 1–2 days); incomplete features go behind feature flags. Never work directly on `main`.
 2. **One task = one worktree.** Every new task/feature slice is developed in its own git worktree with its own short-lived branch.
 3. **Dependencies point inward** (Clean Architecture / DDD). No reverse references.
-4. **Tests must stay green.** Build + unit tests after every C# change; CI (`tests.yml`) must pass on every push/PR to `main`. A broken trunk is fixed before any new work.
+4. **Tests must stay green.** Build + unit tests after every C# change; CI (`.github/workflows/dotnet.yml`) must pass on every push/PR to `main`. A broken trunk is fixed before any new work.
 5. **No secrets in git.** Connection strings and credentials go in `appsettings.Development.json` or environment variables, never in code.
 6. **Prefer editing existing code** over creating new files or projects.
 

@@ -61,5 +61,5 @@ ci: publica reporte de cobertura aunque fallen los tests
 
 - One PR = one feature worktree = one branch. Title follows the same format as a commit message.
 - Keep PRs small and focused; rebase onto `origin/main` before requesting review.
-- CI (`tests.yml`) must be green before merge; the PR is merged after approval.
+- CI (`.github/workflows/dotnet.yml`) must be green before merge; the PR is merged after approval.
 - After merge, delete the branch and remove the worktree (see [git-workflow.md](git-workflow.md)).
