@@ -1,0 +1,1 @@
+dotnet format ./GestionClinicaNutricionalService/GestionClinicaNutricionalService.sln --exclude GestionClinicaNutricionalService/GestionClinicaNutricional.Infrastructure/Migrations/ --no-restore --verbosity diagnostic
