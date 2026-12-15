@@ -11,6 +11,8 @@ on:
       - develop
     types:
       - opened
+      - synchronize
+      - reopened
       - review_requested
 
 permissions:
